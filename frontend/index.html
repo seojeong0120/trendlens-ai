@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>TrendLens | AI Marketing Intelligence</title>
+  <meta name="description" content="트렌드를 발견하고, 신뢰도를 분석하고, 브랜드에 맞는 콘텐츠 전략으로 연결하는 TrendLens 프로토타입">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&family=Pretendard:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+  <script src="https://unpkg.com/axios/dist/axios.min.js"></script>
+</head>
+<body>
+<header class="site-header">
+  <div class="nav-wrap">
+    <a class="brand" href="#home"><span class="brand-mark">TL</span><span>TrendLens</span></a>
+    <nav>
+      <a href="#how">How it works</a>
+      <a href="#example">Example</a>
+      <a href="analysis.html">Try it</a>
+    </nav>
+    <a class="nav-cta" href="analysis.html">전략 확인하기</a>
+  </div>
+</header>
+
+<main>
+  <section class="hero section-shell" id="home">
+    <div class="hero-copy">
+      <span class="eyebrow">AI-POWERED TREND INTELLIGENCE</span>
+      <h1>유행을 따라가는 대신,<br><em>쓸 수 있는 트렌드</em>를 찾으세요.</h1>
+      <p class="hero-text">TrendLens는 검색 트렌드와 관련 뉴스에서 최신 흐름을 모으고, 브랜드 적합성과 신뢰도를 분석한 뒤 실제 콘텐츠 아이디어까지 연결합니다.</p>
+      <div class="hero-actions">
+        <button class="btn primary" onclick="scrollToDemo()">AI 마케팅 전략 생성하기 <span>→</span></button>
+        <a class="btn ghost" href="#how">어떻게 작동하나요?</a>
+      </div>
+      <div class="mini-proof">
+        <span>Trend Discovery</span><i></i><span>Brand Fit</span><i></i><span>Reliability</span><i></i><span>Content Plan</span>
+      </div>
+    </div>
+
+    <div class="hero-visual" aria-label="TrendLens 가상 분석 예시">
+      <div class="signal-card floating-card">
+        <span class="tiny-label">가상 예시 · 실제 측정값 아님</span>
+        <div class="signal-row"><span>Instagram</span><strong>#말차</strong><b>+42%</b></div>
+        <div class="signal-row"><span>Search</span><strong>말차 디저트</strong><b>↑</b></div>
+        <div class="signal-row"><span>News</span><strong>카페 신메뉴</strong><b>12</b></div>
+      </div>
+      <div class="analysis-card">
+        <div class="analysis-head">
+          <div><span class="tiny-label">TREND ANALYSIS</span><h3>🍵 말차 디저트</h3></div>
+          <span class="status">Rising</span>
+        </div>
+        <div class="metric"><span>Trend Score</span><strong>92</strong><div class="bar"><i style="width:92%"></i></div></div>
+        <div class="metric"><span>Brand Fit</span><strong>86</strong><div class="bar"><i style="width:86%"></i></div></div>
+        <div class="metric"><span>Reliability</span><strong>84</strong><div class="bar"><i style="width:84%"></i></div></div>
+        <div class="trust-note">✓ 여러 출처에서 동시에 관찰된 흐름</div>
+      </div>
+      <div class="content-chip floating-card"><span>추천 콘텐츠</span><strong>“요즘 왜 다들 말차를 찾을까?”</strong></div>
+    </div>
+  </section>
+
+  <section class="problem">
+    <div class="section-shell narrow">
+      <span class="eyebrow">THE PROBLEM</span>
+      <h2>트렌드는 넘치지만,<br>내 브랜드가 <em>무엇을 믿고 써야 할지</em>는 어렵습니다.</h2>
+      <div class="problem-grid">
+        <article><span>01</span><h3>너무 빠른 변화</h3><p>SNS와 검색 트렌드는 매일 바뀌어 직접 모니터링하기 어렵습니다.</p></article>
+        <article><span>02</span><h3>브랜드와의 거리</h3><p>유행하는 키워드라도 우리 고객과 브랜드에 맞는지는 별개의 문제입니다.</p></article>
+        <article><span>03</span><h3>신뢰하기 어려운 유행</h3><p>광고성 콘텐츠와 인위적 확산 속에서 실제 가치 있는 흐름을 구분해야 합니다.</p></article>
+      </div>
+    </div>
+  </section>
+
+  <section class="how section-shell" id="how">
+    <div class="section-heading">
+      <span class="eyebrow">HOW TRENDLENS WORKS</span>
+      <h2>수집에서 콘텐츠 기획까지,<br>세 단계로 연결합니다.</h2>
+      <p>단순히 인기 키워드를 보여주는 것이 아니라 “왜 주목할 만한지”와 “어떻게 활용할지”까지 보여줍니다.</p>
+    </div>
+
+    <div class="steps">
+      <article class="step-card collect">
+        <div class="step-top"><span class="step-no">01</span><span class="step-tag">COLLECT</span></div>
+        <h3>여러 채널의 신호를 모읍니다.</h3>
+        <p>공개 검색 트렌드 RSS와 관련 뉴스에서 최신 키워드와 근거를 수집합니다. SNS 직접 수집은 지원하지 않습니다.</p>
+        <div class="source-list">
+          <div><span class="source-icon">◎</span><b>SNS</b><small>#말차 · #저속노화</small></div>
+          <div><span class="source-icon">⌕</span><b>Search</b><small>검색 관심도 상승</small></div>
+          <div><span class="source-icon">▤</span><b>News</b><small>관련 기사·콘텐츠</small></div>
+        </div>
+      </article>
+
+      <article class="step-card analyze">
+        <div class="step-top"><span class="step-no">02</span><span class="step-tag">ANALYZE</span></div>
+        <h3>쓸 만한 트렌드인지 검증합니다.</h3>
+        <p>수집된 근거와 브랜드 관련성을 검토하고, 민감한 주제는 제외합니다. 예시 점수는 실제 측정값이 아닙니다.</p>
+        <div class="score-mini">
+          <div><span>Trend</span><div><i style="width:92%"></i></div><b>92</b></div>
+          <div><span>Fit</span><div><i style="width:86%"></i></div><b>86</b></div>
+          <div><span>Trust</span><div><i style="width:84%"></i></div><b>84</b></div>
+        </div>
+      </article>
+
+      <article class="step-card plan">
+        <div class="step-top"><span class="step-no">03</span><span class="step-tag">PLAN</span></div>
+        <h3>바로 실행할 콘텐츠로 바꿉니다.</h3>
+        <p>업종, 고객층, 채널에 맞춰 콘텐츠 주제·형식·게시용 문구·해시태그를 제안합니다.</p>
+        <div class="plan-preview">
+          <small>RECOMMENDED CONTENT</small>
+          <strong>“요즘 왜 다들 말차를 찾을까?”</strong>
+          <div><span>Format</span><b>Instagram Reels</b></div>
+          <div><span>Time</span><b>18:00–21:00</b></div>
+        </div>
+      </article>
+    </div>
+  </section>
+
+  <section class="example" id="example">
+    <div class="section-shell">
+      <div class="section-heading">
+        <span class="eyebrow">ONE EXAMPLE</span>
+        <h2>예를 들어, 카페 브랜드라면</h2>
+        <p>TrendLens가 하나의 트렌드를 발견해 콘텐츠 전략으로 바꾸는 흐름입니다.</p>
+      </div>
+      <div class="flow">
+        <div class="flow-card"><span>수집된 신호</span><h3>#말차 · 검색량 ↑ · 신메뉴 기사</h3><p>서로 다른 채널에서 같은 흐름이 관찰됩니다.</p></div>
+        <div class="flow-arrow">→</div>
+        <div class="flow-card"><span>분석</span><h3>Trend 92 · Fit 86 · Trust 84</h3><p>카페 업종과의 관련성이 높고 출처가 분산되어 있습니다.</p></div>
+        <div class="flow-arrow">→</div>
+        <div class="flow-card accent"><span>콘텐츠 기획</span><h3>“요즘 왜 다들 말차를 찾을까?”</h3><p>20대 대상 Instagram Reels · 18–21시 업로드</p></div>
+      </div>
+      <p class="prototype-note">※ 현재 페이지의 분석 결과는 서비스 경험 검증을 위한 Prototype 예시입니다.</p>
+    </div>
+  </section>
+
+  <section class="demo section-shell" id="demo">
+    <div class="section-heading">
+      <span class="eyebrow">TRY TRENDLENS</span>
+      <h2>우리 브랜드의 오늘 전략을<br>직접 확인해보세요.</h2>
+      <p>브랜드 정보를 입력하면 실제 최신 데이터에 근거한 전략과 SNS 문구를 제안합니다.</p>
+    </div>
+
+    <div class="demo-panel">
+      <p>브랜드명, 업종, 고객, 목표를 알려주세요. 출처와 함께 확인할 수 있는 전략을 제안합니다.</p>
+      <a class="btn primary generate" href="analysis.html" onclick="trackEvent('strategy_click')">AI 마케팅 전략 생성하기</a>
+    </div>
+  </section>
+
+  <section class="result-section" id="result">
+    <div class="section-shell">
+      <div class="result-card">
+        <div class="result-top">
+          <div><span class="eyebrow">TODAY'S TREND</span><h2 id="trend-title">🍵 말차 디저트</h2></div>
+          <span class="prototype">Prototype Result</span>
+        </div>
+        <div class="result-score-grid">
+          <div class="result-score"><span>Trend Score</span><strong id="trend-score">92</strong><div class="bar"><i id="trend-bar" style="width:92%"></i></div></div>
+          <div class="result-score"><span>Brand Fit</span><strong id="brand-fit">86</strong><div class="bar"><i id="brand-bar" style="width:86%"></i></div></div>
+          <div class="result-score"><span>Reliability</span><strong id="reliability">84</strong><div class="bar"><i id="reliability-bar" style="width:84%"></i></div></div>
+        </div>
+        <div class="result-columns">
+          <div class="reason-box">
+            <span class="box-label">WHY THIS TREND?</span>
+            <h3>왜 이 트렌드를 추천하나요?</h3>
+            <ul id="trend-reasons">
+              <li>최근 말차 관련 검색 관심도가 상승하고 있습니다.</li>
+              <li>카페 및 디저트 SNS 콘텐츠에서 노출이 증가하고 있습니다.</li>
+              <li>다양한 출처에서 반복적으로 나타나는 트렌드입니다.</li>
+            </ul>
+          </div>
+          <div class="recommend-box">
+            <span class="box-label">RECOMMENDED CONTENT</span>
+            <h3 id="content-title">“요즘 왜 다들 말차를 찾을까?”</h3>
+            <p id="content-description">20대 고객을 대상으로 말차 음료와 디저트를 활용한 시즌 콘텐츠를 Instagram 채널의 특성에 맞게 구성하는 것을 추천합니다.</p>
+            <div class="recommend-meta">
+              <div><span>추천 형식</span><b id="recommended-format">Instagram Reels</b></div>
+              <div><span>추천 시간</span><b id="recommended-time">18:00 – 21:00</b></div>
+              <div><span>추천 해시태그</span><b id="recommended-hashtags">#말차 #카페추천 #디저트</b></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="feedback" id="feedback">
+    <div class="section-shell feedback-inner">
+      <div>
+        <span class="eyebrow light">FEEDBACK</span>
+        <h2>TrendLens를 실제로<br>사용해보고 싶으신가요?</h2>
+        <p>사용 후 이메일과 짧은 의견을 남겨주세요. 서비스 개선에 큰 도움이 됩니다.</p>
+      </div>
+      <div class="feedback-form">
+        <input type="email" id="email" placeholder="이메일 주소">
+        <textarea id="advice" rows="4" placeholder="TrendLens에 바라는 점이나 의견 (선택)"></textarea>
+        <button class="btn light-btn" onclick="submitFeedback()">의견 보내기</button>
+        <small>프로토타입 검증을 위한 입력 폼입니다.</small>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="section-shell footer-inner"><strong>TrendLens</strong><span>AI-powered Marketing Intelligence · MVP</span></div>
+</footer>
+
+<script src="js/legacy.js"></script>
+</body>
+</html>

@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>마케팅 전략 생성 | TrendLens</title>
+  <link rel="stylesheet" href="css/style.css"><link rel="stylesheet" href="css/analysis.css">
+  <script defer src="js/config.js"></script><script defer src="js/analysis.js"></script>
+</head>
+<body>
+<header class="site-header"><div class="nav-wrap"><a class="brand" href="index.html"><span class="brand-mark">TL</span><span>TrendLens</span></a><a href="index.html">서비스 소개</a></div></header>
+<main class="section-shell workspace">
+  <div class="section-heading"><span class="eyebrow">FROM EVIDENCE TO ACTION</span><h1>오늘의 흐름을,<br>우리 브랜드의 기회로.</h1><p>실제 최신 데이터에서 브랜드에 맞는 근거를 찾고, 실행할 전략과 SNS 문구를 만듭니다.</p></div>
+  <div class="workspace-grid">
+    <section class="input-panel" aria-labelledby="form-title">
+      <h2 id="form-title">브랜드를 알려주세요</h2><p class="muted">모든 항목을 입력해주세요.</p>
+      <form id="brand-form">
+        <label for="brand_name">브랜드명</label><input id="brand_name" name="brand_name" required maxlength="100" placeholder="신촌 디저트 카페" autocomplete="organization">
+        <label for="industry">업종 또는 판매 제품</label><input id="industry" name="industry" required maxlength="150" placeholder="카페 및 디저트">
+        <label for="brand_description">브랜드 설명</label><textarea id="brand_description" name="brand_description" rows="3" required maxlength="1000" placeholder="수제 디저트를 판매하는 감성 카페"></textarea>
+        <label for="target_audience">타겟 고객</label><input id="target_audience" name="target_audience" required maxlength="300" placeholder="신촌 지역의 20대 대학생">
+        <label for="marketing_goal">마케팅 목표</label><select id="marketing_goal" name="marketing_goal" required><option>신규 고객 유입</option><option>브랜드 인지도 향상</option><option>제품 홍보</option><option>매출 증가</option></select>
+        <label for="channel">마케팅 채널</label><select id="channel" name="channel" required><option>Instagram</option><option>X</option><option>YouTube Shorts</option><option>Blog</option></select>
+        <button class="btn primary" id="generate" type="submit">전략 생성하기</button>
+        <p class="muted fine">입력 정보는 분석을 위해 OpenAI에 전달됩니다. 개인정보·영업 비밀은 입력하지 마세요.</p>
+      </form>
+    </section>
+    <section class="results-panel" aria-labelledby="results-title" aria-busy="false">
+      <div class="results-heading"><h2 id="results-title">브랜드를 위한 추천</h2><span class="source-badge">실제 출처 기반</span></div>
+      <p class="muted">관측된 데이터와 AI 제안을 구분합니다. 근거가 부족하면 추천하지 않습니다.</p>
+      <div id="status" role="status" aria-live="polite" class="state-box">브랜드 정보를 입력하면 최대 3개의 맞춤 전략이 여기에 표시됩니다.</div>
+      <div id="warnings" class="muted fine"></div><div id="results"></div>
+      <p id="copy-status" role="status" aria-live="polite"></p>
+    </section>
+  </div>
+</main>
+<footer><div class="section-shell footer-inner"><strong>TrendLens</strong><span>실제 근거에서 시작하는 마케팅</span></div></footer>
+</body></html>
