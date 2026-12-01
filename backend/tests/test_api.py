@@ -23,6 +23,9 @@ ITEM = dict(source_id='real-id', suitable=True, sensitive=False,relevance='ë””ì 
 def client(monkeypatch):
     main.visits.clear()
     main.global_visits.clear()
+    main.daily_visits.clear()
+    monkeypatch.setenv("GROQ_API_KEY", "test-not-real")
+    monkeypatch.setenv("GROQ_MODEL", "openai/gpt-oss-20b")
     monkeypatch.setattr(main, 'collect_trends', AsyncMock(return_value=([SOURCE], [])))
     monkeypatch.setattr(main, 'generate', AsyncMock(return_value=ma.map_sources(AgentOutput(recommendations=[Selection(**ITEM)]),[SOURCE])))
     with TestClient(main.app) as client:
@@ -62,19 +65,20 @@ def test_source_validation():
 
 
 def test_sdk_pipeline(monkeypatch):
-    monkeypatch.setenv('OPENAI_API_KEY','test-not-real')
-    monkeypatch.setenv('OPENAI_MODEL','test-model')
+    monkeypatch.setenv('GROQ_API_KEY','test-not-real')
+    monkeypatch.setenv('GROQ_MODEL','test-model')
     parsed=AgentOutput(recommendations=[Selection(**ITEM)])
     sdk=MagicMock()
-    parse=AsyncMock(return_value=SimpleNamespace(choices=[SimpleNamespace(message=SimpleNamespace(parsed=parsed))]))
-    sdk.chat.completions.parse=parse
+    parse=AsyncMock(return_value=SimpleNamespace(usage=None,choices=[SimpleNamespace(finish_reason='stop',message=SimpleNamespace(content=parsed.model_dump_json()))]))
+    sdk.chat.completions.create=parse
     context=MagicMock()
     context.__aenter__=AsyncMock(return_value=sdk)
     context.__aexit__=AsyncMock(return_value=False)
-    monkeypatch.setattr(ma,'AsyncOpenAI',lambda **kwargs:context)
+    monkeypatch.setattr(ma,'AsyncGroq',lambda **kwargs:context)
     result=asyncio.run(ma.generate(BrandRequest(**BRAND),[SOURCE]))
     assert len(result)==1
-    assert parse.call_args.kwargs['response_format'] is AgentOutput
+    assert parse.call_args.kwargs['response_format']['json_schema']['strict'] is True
+    assert parse.await_count == 1
     parse.side_effect=RuntimeError('secret')
     with pytest.raises(ma.AgentError):
         asyncio.run(ma.generate(BrandRequest(**BRAND),[SOURCE]))
@@ -84,3 +88,39 @@ def test_rate_limit(client):
     for _ in range(5):
         assert client.post('/api/recommend',json=BRAND).status_code==200
     assert client.post('/api/recommend',json=BRAND).status_code==429
+
+
+def test_missing_groq_key(client,monkeypatch):
+    monkeypatch.delenv('GROQ_API_KEY')
+    assert client.get('/health').json()['configured'] is False
+    assert client.post('/api/recommend',json=BRAND).status_code==503
+    main.collect_trends.assert_not_awaited()
+
+
+def test_daily_limit(client,monkeypatch):
+    monkeypatch.setattr(main,'DAILY_REQUEST_LIMIT',1)
+    assert client.post('/api/recommend',json=BRAND).status_code==200
+    response=client.post('/api/recommend',json=BRAND)
+    assert response.status_code==429 and int(response.headers['retry-after'])>60
+
+
+def test_daily_window_expires(client,monkeypatch):
+    import time
+    monkeypatch.setattr(main,'DAILY_REQUEST_LIMIT',1)
+    main.daily_visits.append(time.monotonic()-86401)
+    assert client.post('/api/recommend',json=BRAND).status_code==200
+
+
+@pytest.mark.parametrize('error,status,delay',[(ma.AgentRateLimitError(17),429,'17'),(ma.AgentTimeoutError(),504,None)])
+def test_provider_limits(client,monkeypatch,error,status,delay):
+    monkeypatch.setattr(main,'generate',AsyncMock(side_effect=error))
+    response=client.post('/api/recommend',json=BRAND)
+    assert response.status_code==status
+    if delay:
+        assert response.headers['retry-after']==delay
+
+
+def test_cors_retry_header(client):
+    response=client.get('/health',headers={'Origin':'http://localhost:5500'})
+    assert response.headers['access-control-allow-origin']=='http://localhost:5500'
+    assert 'Retry-After' in response.headers['access-control-expose-headers']
