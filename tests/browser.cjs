@@ -1,6 +1,16 @@
 // Run with NODE_PATH pointing to a separate Playwright installation (see README).
 const {chromium} = require('playwright');
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const vm = require('node:vm');
+const config = fs.readFileSync('frontend/js/config.js', 'utf8');
+for (const hostname of ['localhost', '127.0.0.1', 'trendlens-ai.netlify.app']) {
+  const context = {window:{}, location:{hostname}};
+  vm.runInNewContext(config, context);
+  assert.equal(context.window.TRENDLENS_API_URL, hostname === 'trendlens-ai.netlify.app'
+    ? 'https://trendlens-ai-8pfg.onrender.com' : 'http://127.0.0.1:8000');
+}
+console.log('PASS local/production API URL branches');
 (async () => {
   const browser = await chromium.launch({executablePath:process.env.CHROME_PATH || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',headless:true});
   try {
@@ -9,10 +19,21 @@ const assert = require('node:assert/strict');
       const page = await context.newPage();
       let calls = 0;
       let mode = 'success';
+      let releaseSlow;
+      let slowFinished;
+      const apiBase = width === 390 ? 'https://trendlens-ai-8pfg.onrender.com' : 'http://127.0.0.1:8000';
       const errors=[];
       page.on('pageerror', error => errors.push(error.message));
       await page.route('**/api/recommend',async route => {
         calls++;
+        assert.equal(route.request().url(), apiBase + '/api/recommend');
+        if (mode === 'slow') {
+          await new Promise(resolve => { releaseSlow = resolve; });
+          await route.fulfill({status:503,contentType:'application/json',body:'{}'}).catch(() => {});
+          slowFinished();
+          return;
+        }
+        if (mode === 'warming') return route.fulfill({status:503,contentType:'text/html',body:'<html>Starting Render</html>'});
         await new Promise(resolve=>setTimeout(resolve,150));
         if (mode==='failure') return route.fulfill({status:503,contentType:'application/json',body:JSON.stringify({detail:'internal secret'})});
         if (mode==='rate') return route.fulfill({status:429,headers:{'Retry-After':'17','Access-Control-Expose-Headers':'Retry-After'},contentType:'application/json',body:JSON.stringify({detail:'internal secret'})});
@@ -24,11 +45,13 @@ const assert = require('node:assert/strict');
         return route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({recommendations,message:'적합한 트렌드가 없습니다.',warnings:['테스트 경고'],collected_count:1})});
       });
       await page.goto('http://127.0.0.1:5500/analysis.html');
+      await page.evaluate(base => {window.TRENDLENS_API_URL = base;}, apiBase);
       await page.click('#generate');
       assert.equal(calls,0);
       for (const [id,value] of Object.entries({brand_name:'테스트 카페',industry:'카페',brand_description:'수제 디저트',target_audience:'20대'})) await page.fill('#'+id,value);
       await page.click('#generate');
       assert.equal(await page.locator('#generate').isDisabled(),true);
+      assert.ok((await page.locator('#status').textContent()).includes('무료 서버'));
       await page.locator('.trend-card').first().waitFor();
       assert.equal(calls,1);
       assert.equal(await page.locator('.trend-card').first().locator('h3').textContent(),'테스트 말차');
@@ -56,11 +79,28 @@ const assert = require('node:assert/strict');
       assert.ok(!(await page.locator('#status').textContent()).includes('secret'));
       mode='rate'; await page.click('#generate'); await page.waitForFunction(()=>!document.querySelector('#generate').disabled);
       assert.ok((await page.locator('#status').textContent()).includes('17초'));
+      mode='warming'; await page.click('#generate'); await page.waitForFunction(()=>!document.querySelector('#generate').disabled);
+      assert.ok((await page.locator('#status').textContent()).includes('서버가 시작 중'));
+      await page.clock.install();
+      mode='slow';
+      const finished = new Promise(resolve => { slowFinished = resolve; });
+      const beforeSlow = calls;
+      await page.click('#generate');
+      await page.waitForFunction(()=>document.querySelector('#generate').disabled);
+      await page.clock.fastForward(120000);
+      assert.equal(await page.locator('#generate').isDisabled(),true);
+      await page.evaluate(()=>document.querySelector('#brand-form').requestSubmit());
+      assert.equal(calls,beforeSlow+1);
+      await page.clock.fastForward(60000);
+      await page.waitForFunction(()=>!document.querySelector('#generate').disabled);
+      assert.ok((await page.locator('#status').textContent()).includes('응답 시간이 초과'));
+      releaseSlow(); await finished;
+      assert.equal(calls,beforeSlow+1);
       await page.evaluate(()=>window.TRENDLENS_API_URL=''); await page.click('#generate');
       assert.ok((await page.locator('#status').textContent()).includes('준비 중'));
       assert.equal(errors.length,0);
       await context.close();
-      console.log(`PASS ${width}px: validation, loading, success, Google News link, XSS, clipboard, empty, failure, Retry-After, config, overflow`);
+      console.log(`PASS ${width}px: validation, loading, success, Google News link, XSS, clipboard, empty, failure, Retry-After, cold-start HTML, 180s timeout, duplicate prevention, config, overflow`);
     }
   } finally { await browser.close(); }
 })().catch(error=>{console.error(error);process.exitCode=1;});

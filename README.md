@@ -3,16 +3,17 @@
 실제 최신 검색 트렌드와 업종 뉴스를 수집하고, 사용자 브랜드에 적합한 마케팅 전략과 SNS 문구를 만드는 수업 발표용 MVP입니다. 출처가 없는 AI 뉴스·유행 생성 문제를 줄이기 위해 실제 관측 근거와 AI 제안을 분리합니다.
 
 - GitHub: https://github.com/seojeong0120/trendlens-ai
-- 기존 서비스: https://trendlens-ai.netlify.app/ (기존 프로토타입 주소. 이번 변경은 미배포)
-- Railway Backend URL: 아직 설정되지 않았습니다.
+- Frontend: https://trendlens-ai.netlify.app (Netlify, 기존 도메인 유지. 이번 연결 변경은 push 후 Netlify 배포 확인 필요)
+- Backend: https://trendlens-ai-8pfg.onrender.com (Render Free, 사용자가 c943df4 기준 배포 완료)
 - 현재 전환: 공식 Groq SDK + Google Trends KR RSS + Google News RSS.
 - 검증: mock 백엔드 테스트, 실제 두 RSS 수집, mock 기반 데스크톱·모바일 Chrome 동작 검증.
-- 미검증: 실제 Google Sheets 저장과 운영 배포. Groq 1회 품질 검증 결과는 아래 기록을 참고하세요.
-- 로컬 구현·검증을 마치고 GitHub main에 코드를 반영하는 단계입니다. Railway·Netlify 운영 배포는 별도로 진행합니다.
+- 확인: Render `/health` HTTP 200과 Netlify origin CORS. 기존 Groq 1회 품질 검증 결과는 아래 기록을 참고하세요.
+- 미검증: Netlify 배포 후 운영 환경의 실제 전략 생성·복사·Sheets 저장 및 실제 절전 상태의 콜드 스타트 소요 시간.
+- 이번 변경은 프론트엔드의 Render 연결과 첫 요청 안내이며 GitHub main에 반영합니다. 실제 Groq 호출과 대시보드를 통한 운영 배포 작업은 추가 수행하지 않습니다.
 
 ## 기술과 선택 이유
 
-Frontend는 HTML/CSS/Vanilla JavaScript, Backend는 Python/FastAPI/Uvicorn입니다. httpx와 defusedxml로 RSS를 읽고, 공식 Groq Python SDK와 Pydantic JSON Schema로 분석 결과를 검증합니다. Netlify/ Railway 배포 구조와 기존 Google Apps Script/Sheets 기록 코드를 유지합니다.
+Frontend는 HTML/CSS/Vanilla JavaScript, Backend는 Python/FastAPI/Uvicorn입니다. httpx와 defusedxml로 RSS를 읽고, 공식 Groq Python SDK와 Pydantic JSON Schema로 분석 결과를 검증합니다. Netlify/ Render 배포 구조와 기존 Google Apps Script/Sheets 기록 코드를 유지합니다.
 
 수업 MVP에서 유료 OpenAI API 의존성과 네이버 API 키 발급 부담을 줄이기 위해 GroqCloud와 무료 공개 RSS로 전환했습니다. OpenAI SDK·API 키와 네이버 API 요청·인증 변수는 사용하지 않습니다. `openai/gpt-oss-20b`의 `openai/`는 Groq에서 제공하는 모델 ID의 일부이며 OpenAI API를 호출한다는 뜻이 아닙니다. 무료 사용 가능량은 계정·모델별로 제한되며 무제한이 아닙니다.
 
@@ -24,7 +25,7 @@ Frontend는 HTML/CSS/Vanilla JavaScript, Backend는 Python/FastAPI/Uvicorn입니
 
 ```text
 브라우저 (Netlify)
-  → POST /api/recommend (FastAPI, Railway)
+  → POST /api/recommend (FastAPI, Render)
     → Google Trends KR RSS + 업종별 Google News RSS (서로 독립된 오류 처리)
     → 최근 7일, URL/날짜 검증, HTML 정제, 민감 주제 제외, 중복 제거
     → 두 종류를 교차 배치한 최대 20개 실제 후보, 5분 캐시
@@ -146,7 +147,7 @@ curl http://127.0.0.1:8000/api/recommend \
 - LLM에는 최대 20개 후보의 ID/키워드 100자/제목 160자/설명 240자/출처 120자만 전달합니다. URL·수집 시각은 보내지 않고 서버에서 매핑합니다. 토큰 수를 정확하게 사전 추정하는 방식은 아니므로 계정 TPM/TPD에 따라 한 번의 요청도 거절될 수 있습니다.
 - Groq 429의 Retry-After를 숫자/HTTP-date로 처리하고 안전한 초 단위로 전달합니다(1~86400초). 헤더가 없거나 잘못됐으면 60초. 그동안 같은 프로세스는 Groq를 재호출하지 않습니다. 자동 재시도·유료 대체 API 호출은 없습니다.
 - IP별 분당 5회, 프로세스 전체 시간당 60회, 동시 최대 3회, `DAILY_REQUEST_LIMIT`의 최근 24시간 한도를 적용합니다. 입력 검증 후 진입한 분석 요청을 집계하므로 수집/AI 실패 및 동시 한도 거절도 일부 예산을 소비합니다.
-- 모두 메모리 상태이며 재시작·복제본·worker 간에 공유되지 않습니다. 단일 worker/replica MVP용입니다. 일일 한도는 한국 시간 자정 초기화가 아닌 rolling 24시간입니다. Railway 프록시 환경에서는 여러 방문자가 같은 IP로 집계될 수 있으며 임의 X-Forwarded-For를 신뢰하지 않습니다.
+- 모두 메모리 상태이며 재시작·복제본·worker 간에 공유되지 않습니다. 단일 worker/replica MVP용입니다. 일일 한도는 한국 시간 자정 초기화가 아닌 rolling 24시간입니다. Render 프록시 환경에서는 여러 방문자가 같은 IP로 집계될 수 있으며 임의 X-Forwarded-For를 신뢰하지 않습니다.
 - CORS는 인증이 아닙니다. 서비스 자체 요청 제한과 Groq의 계정 한도는 별개입니다. RPM/RPD/TPM/TPD는 [계정 Limits](https://console.groq.com/settings/limits)에서 직접 확인하세요. 무료 한도를 고정 수치로 약속하지 않습니다.
 - 성공한 모델 응답은 호출 1회와 prompt/completion 토큰 수만 INFO 로그로 기록합니다. 키·브랜드 입력·문구 원문은 로그에 쓰지 않습니다. 실패한 호출의 토큰 사용량은 확인할 수 없을 수 있습니다.
 
@@ -182,13 +183,13 @@ NODE_PATH=/tmp/trendlens-browser/node_modules node tests/landing.cjs
 
 분석 테스트는 mock 응답으로 1280px/390px 입력·로딩·결과·Google News 경유 링크·복사·빈 결과·503·429 대기 시간·XSS·위험 링크·가로 넘침을 검사합니다. 기본 실행 경로는 macOS Chrome이며 분석 테스트는 `CHROME_PATH`도 지원합니다. 랜딩 테스트는 방문/피드백 요청을 모두 가로채므로 실제 Sheets에 쓰지 않습니다.
 
-## 운영 배포 절차 (아직 실행하지 않음)
+## 현재 배포 구성과 Netlify 연결 절차
 
-배포 전 검사 및 GitHub main 반영 이후, 아래 운영 배포 절차는 사용자가 별도로 수행합니다. Railway URL 발급 전까지 프론트엔드의 운영 API URL은 빈 값으로 유지합니다.
+Backend는 사용자가 Render Free에 배포했으며 실제 주소는 https://trendlens-ai-8pfg.onrender.com 입니다. 프론트엔드는 운영 환경에서 이 주소를 사용하고 localhost/127.0.0.1에서는 http://127.0.0.1:8000을 사용합니다.
 
-### Railway
+### Render
 
-동일한 GitHub 저장소를 연결하고 Root Directory=`backend`, 설치 명령=`pip install -r requirements.txt`, 시작 명령=`uvicorn main:app --host 0.0.0.0 --port $PORT`로 설정합니다. 기존 Procfile을 유지합니다.
+Render Dashboard에서 해당 Web Service의 Settings를 확인합니다. GitHub 저장소는 위 URL, 브랜치는 `main`, Instance Type은 `Free`, Root Directory=`backend`, Build Command=`pip install -r requirements.txt`, 시작 명령=`uvicorn main:app --host 0.0.0.0 --port $PORT`로 설정합니다. 기존 Procfile을 유지합니다. Health Check Path는 `/health`로 설정합니다.
 
 Variables:
 
@@ -199,11 +200,11 @@ ALLOWED_ORIGINS=https://trendlens-ai.netlify.app
 DAILY_REQUEST_LIMIT=100
 ```
 
-사용하지 않는 OpenAI/Naver 변수는 운영자가 삭제할 수 있습니다. Backend HTTPS 도메인 발급 → `/health` 확인 → 프론트엔드에서 실제 요청 1회·출처·복사 확인 순서로 검증합니다. 키 없는 health의 status=ok만으로 실제 AI 준비 완료로 판단하지 마세요.
+Render Dashboard의 Environment에서 위 환경변수를 설정하고 저장·적용합니다. 키는 Netlify나 프론트엔드에 넣지 않습니다. 사용하지 않는 OpenAI/Naver 변수는 운영자가 삭제할 수 있습니다. `/health` 확인 → Netlify 연결 후 사용자가 실제 전략 생성 1회·출처·복사를 확인하는 순서로 검증합니다. 키 없는 health의 status=ok만으로 실제 AI 준비 완료로 판단하지 마세요.
 
 ### Netlify
 
-기존 프로젝트와 도메인을 유지합니다. 저장소는 위 GitHub URL, Publish directory=`frontend`, Build command 없음. 기존 netlify.toml을 유지합니다. 발급된 Railway HTTPS 기본 URL을 `frontend/js/config.js` 배포용 빈 문자열에 설정한 뒤 배포합니다. 프론트엔드에는 Groq 키를 절대 넣지 않습니다.
+기존 Netlify 프로젝트와 도메인을 유지합니다. GitHub 저장소는 `seojeong0120/trendlens-ai`, Production branch=`main`, Base directory는 저장소 루트(빈 값), Publish directory=`frontend`, Build command는 비웁니다. 기존 netlify.toml을 유지합니다. `frontend/js/config.js`의 운영 URL은 이미 Render 주소로 설정되어 있습니다. Push 이후 연결된 Netlify 자동 배포의 성공 여부를 확인하거나 필요시 Trigger deploy를 실행합니다. 프론트엔드에는 Groq 키를 절대 넣지 않습니다.
 
 push 전 `.env` 추적 여부와 diff, 전체 mock 테스트 및 기존 실제 Groq 검증 기록을 확인하세요. 실제 연동을 이미 검증했다면 불필요하게 LLM 호출을 반복하지 않습니다. Sheets 운영 확인은 실제 기록이 발생하므로 사용자가 의도한 방문/이벤트로 별도 수행합니다.
 
@@ -211,7 +212,7 @@ push 전 `.env` 추적 여부와 diff, 전체 mock 테스트 및 기존 실제 G
 
 Google News RSS는 정식 검색 API의 서비스 수준·안정성을 보장하지 않습니다. 응답·제목·출처·경유 URL 형식이 바뀌거나 접근이 차단될 수 있습니다. RSS가 잘못된 내용을 제공하는 경우 이를 자동으로 사실 검증하지 못합니다. 뉴스 노출 편중과 민감 키워드 오탐, 업종별 부족한 근거 때문에 추천이 없을 수 있습니다.
 
-Groq 모델의 구조화 응답은 형식을 제한하지만 마케팅 타당성·한국어 품질·사실성까지 보증하지 않습니다. 실제 모델 호출은 아래 테스트 브랜드로 1회 검증했으나 모든 업종·채널의 품질을 보장하지 않습니다. 실제 Sheets 서버 측 저장 성공과 Netlify/Railway 배포도 미검증입니다. 향후 개선은 공유 rate limit, 기사 중복 판정, 관측 신호의 다양성, 사람에 의한 콘텐츠 검토를 우선할 수 있습니다.
+Groq 모델의 구조화 응답은 형식을 제한하지만 마케팅 타당성·한국어 품질·사실성까지 보증하지 않습니다. 실제 모델 호출은 아래 테스트 브랜드로 1회 검증했으나 모든 업종·채널의 품질을 보장하지 않습니다. Render health는 확인했지만 Netlify 연결 후 실제 전략 생성과 Sheets 서버 측 저장 성공은 아직 미검증입니다. 향후 개선은 공유 rate limit, 기사 중복 판정, 관측 신호의 다양성, 사람에 의한 콘텐츠 검토를 우선할 수 있습니다.
 
 
 ## 한국어 응답 및 결과 표시 품질
@@ -234,7 +235,7 @@ Groq 모델의 구조화 응답은 형식을 제한하지만 마케팅 타당성
 | 토큰 | 입력 3,059 / 출력 527 / 합계 3,586 |
 | 응답 확인 | 주요 생성 필드 한국어, 실제 source_id 매핑, 정규화된 태그, 제품명·할인율 플레이스홀더 확인 |
 
-실제 응답에서는 두 추천의 게시 문구가 동일했고 타겟 집단의 인기도를 근거보다 강하게 추정한 표현도 있었습니다. 이는 완전한 마케팅 사실 검증을 통과했다는 뜻이 아닙니다. 원문 근거와 실제 브랜드 조건을 사람이 확인해야 합니다. 검증을 위한 두 번째 Groq 호출, 번역 API, GitHub push 및 운영 배포는 수행하지 않았습니다.
+실제 응답에서는 두 추천의 게시 문구가 동일했고 타겟 집단의 인기도를 근거보다 강하게 추정한 표현도 있었습니다. 이는 완전한 마케팅 사실 검증을 통과했다는 뜻이 아닙니다. 원문 근거와 실제 브랜드 조건을 사람이 확인해야 합니다. 검증을 위한 두 번째 Groq 호출, 번역 API, 당시 GitHub push 및 운영 배포는 수행하지 않았습니다.
 
 
 ## 502 오류 진단 및 짧은 표기 오탐 수정
@@ -251,6 +252,17 @@ Groq 모델의 구조화 응답은 형식을 제한하지만 마케팅 타당성
 - 기존 버그 수정까지 포함한 기본 백엔드 테스트 123개 통과, 실제 RSS 테스트 2개는 opt-in으로 기본 제외합니다.
 - 프론트엔드 JS 및 브라우저 테스트 스크립트 5개의 문법 검사를 통과했습니다. 실제 LLM은 추가 호출하지 않았습니다.
 - `.env`, `.venv`, 캐시, 개인 `.vscode` 설정을 Git에서 제외합니다. staging 후와 push 전에도 비밀 키 패턴 및 로컬 설정 비밀 값이 포함됐는지 검사합니다.
-- Railway Root Directory는 `backend`, Build Command는 `pip install -r requirements.txt`, Start Command는 `uvicorn main:app --host 0.0.0.0 --port $PORT`입니다. backend 디렉터리 기준 앱 import·startup·health를 외부 호출 없이 검증했습니다.
-- Netlify Publish Directory는 `frontend`, Build Command는 비웁니다. Railway HTTPS URL 발급 후 `frontend/js/config.js`의 운영용 빈 문자열을 변경하고, Railway의 ALLOWED_ORIGINS와 함께 검증해야 합니다.
-- 운영 배포와 실제 Sheets 저장 확인은 아직 수행하지 않았습니다.
+- Render Root Directory는 `backend`, Build Command는 `pip install -r requirements.txt`, Start Command는 `uvicorn main:app --host 0.0.0.0 --port $PORT`입니다. backend 디렉터리 기준 앱 import·startup·health를 외부 호출 없이 검증했습니다.
+- Netlify Publish Directory는 `frontend`, Build Command는 비웁니다. 운영 URL은 실제 Render 주소로 연결했고, Render의 ALLOWED_ORIGINS는 `https://trendlens-ai.netlify.app`이어야 합니다.
+- Backend 배포는 사용자가 완료했고 Render health/CORS는 확인했습니다. Netlify 연결 이후 실제 생성과 Sheets 저장 확인은 사용자가 수행합니다.
+
+
+## Render Free 첫 요청과 사용량
+
+[Render 공식 무료 플랜 문서](https://render.com/docs/free)에 따르면 HTTP 유입이 약 15분 없으면 무료 Web Service가 절전 상태로 전환되고 다음 요청 때 기동에 약 1분이 걸릴 수 있습니다. 프론트엔드는 기존 로딩 화면에 이를 안내하고 단일 POST를 최대 180초 기다립니다. 서버 기동·RSS 수집·AI 처리 시간을 위한 여유이며 성공 시간을 보장하지는 않습니다. 시작 화면 등이 JSON이 아니면 안전한 한국어 안내를 표시합니다.
+
+처리 중 버튼과 중복 제출 방지는 유지합니다. 자동 전략 재요청, 사전 health 호출, 주기적인 keep-alive는 추가하지 않습니다. 시간이 초과됐다고 요청을 연속해서 누르지 마세요. 브라우저에서 취소해도 이미 시작된 서버 처리가 끝났다는 보장은 없습니다.
+
+무료 인스턴스 시간은 현재 워크스페이스 전체 월 750시간이며 대역폭·빌드 사용량에도 제한이 있습니다. 실제 사용량은 Render Dashboard에서 확인하세요. Render 제한과 Groq 무료 쿼터, 이 앱의 IP/시간/일일 한도는 서로 별개입니다. 절전·재시작 시 메모리 캐시와 rate limit은 초기화됩니다.
+
+이번 연결 검증은 Render health/CORS, 기존 백엔드 mock 테스트, JavaScript 문법·로컬/운영 URL 분기, 데스크톱·모바일 브라우저 mock 테스트까지입니다. 실제 Groq는 추가 호출하지 않았습니다. 운영 환경의 전략 생성은 Netlify 최신 배포 이후 사용자가 직접 검증합니다.

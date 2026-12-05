@@ -100,10 +100,13 @@ form.addEventListener('submit', async event => {
   if (!base) { statusBox.hidden = false; statusBox.className = 'state-box error'; statusBox.textContent = '분석 서비스 연결을 준비 중입니다. 잠시 후 다시 방문해주세요.'; return; }
   pending = true; generateButton.disabled = true; generateButton.textContent = '전략 생성 중…'; panel.setAttribute('aria-busy', 'true');
   results.replaceChildren(); document.getElementById('warnings').textContent = ''; document.getElementById('copy-status').textContent = '';
-  statusBox.hidden = false; statusBox.className = 'state-box loading'; statusBox.textContent = '최신 트렌드를 수집하고 브랜드와의 관련성을 분석하고 있습니다. 최대 1분 정도 걸릴 수 있습니다.';
-  const controller = new AbortController(); const timer = setTimeout(() => controller.abort(), 90000);
+  statusBox.hidden = false; statusBox.className = 'state-box loading'; statusBox.textContent = '최신 트렌드를 수집하고 브랜드와의 관련성을 분석하고 있습니다. 첫 요청이나 오랜만의 접속은 무료 서버를 시작하느라 1분 이상 걸릴 수 있습니다. 요청을 다시 누르지 말고 잠시 기다려주세요.';
+  const controller = new AbortController(); const timer = setTimeout(() => controller.abort(), 180000);
   try {
     const response = await fetch(base + '/api/recommend', {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload),signal:controller.signal});
+    if (!(response.headers.get('Content-Type') || '').includes('application/json')) {
+      throw new Error('서버가 시작 중이거나 일시적으로 응답하지 않습니다. 잠시 후 다시 시도해주세요.');
+    }
     const data = await response.json();
     if (!response.ok) {
       const messages = {422:'입력 내용을 확인해주세요.',429:'요청이 많습니다. 잠시 후 다시 시도해주세요.',502:'AI 분석을 완료하지 못했습니다.',503:'분석 서비스를 이용할 수 없습니다. 잠시 후 다시 시도해주세요.',504:'AI 분석 응답 시간이 초과되었습니다. 잠시 후 다시 시도해주세요.'};
