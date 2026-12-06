@@ -75,6 +75,8 @@ async def recommend(brand: BrandRequest, request: Request):
             raise HTTPException(502, 'AI 분석을 완료하지 못했습니다. 잠시 후 다시 시도해주세요.') from None
         except Exception:
             raise HTTPException(500, '요청을 처리하지 못했습니다. 잠시 후 다시 시도해주세요.') from None
+    if any(item.caption_status != 'original' for item in recommendations):
+        warnings = [*warnings, '일부 게시 문구를 편집용 초안으로 대체하거나 제공하지 않았습니다. 카드의 안내를 확인해주세요.']
     return RecommendResponse(recommendations=recommendations,
-        message='전략이 생성되었습니다.' if recommendations else '현재 수집한 최신 데이터 중 브랜드에 적합한 트렌드를 찾지 못했습니다.',
+        message='전략이 생성되었습니다.' if recommendations else '수집한 근거와 생성 결과를 검토했으나 관련성·품질 기준을 충족하는 추천을 찾지 못했습니다.',
         warnings=warnings, collected_count=len(sources))

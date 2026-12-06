@@ -1,5 +1,7 @@
 """Local output checks and social-text normalization; no additional API calls."""
 import re
+import logging
+from trend_collector import SENSITIVE
 import unicodedata
 
 TEXT_FIELDS = ('relevance', 'reason', 'strategy', 'content_format', 'content_idea', 'caption')
@@ -91,15 +93,71 @@ def korean_text(text, field, brand_name=''):
     return True
 
 
+logger = logging.getLogger(__name__)
+CORE_FIELDS = tuple(field for field in TEXT_FIELDS if field != 'caption')
+REPLACED_NOTICE = '게시 문구가 품질 기준을 충족하지 않아 편집용 초안으로 대체했습니다. [확인 항목]을 실제 제공 정보로 수정한 후 게시하세요.'
+UNAVAILABLE_NOTICE = '안전한 게시 문구를 제공하지 못했습니다. 위 전략을 참고하여 실제 제공 정보로 직접 작성해주세요.'
+
+
+def build_safe_caption():
+    # No brand/article text is interpolated; an untrusted brand name cannot
+    # introduce products, offers, instructions or numbers into the replacement.
+    return '우리 브랜드의 이야기를 소개합니다.\n[실제 제공 중인 제품·서비스의 특징을 확인해 작성해주세요.]'
+
+
+def validate_caption(caption, brand):
+    if not caption.strip() or len(caption) > 10000 or not korean_text(caption, 'caption', brand.brand_name):
+        raise QualityError('Invalid caption language', 'non_korean', 'caption')
+    if SENSITIVE.search(caption):
+        raise QualityError('Sensitive caption', 'sensitive', 'caption')
+    validate_caption_facts(caption, brand)
+    if brand.channel == 'X' and len(caption) > 280:
+        raise QualityError('Caption too long', 'too_long', 'caption')
+
+
 def validate_recommendations(recommendations, brand):
-    for item in recommendations:
-        for field in TEXT_FIELDS:
-            if not korean_text(getattr(item, field), field, brand.brand_name):
-                raise QualityError('Generated text must follow Korean language rules', 'non_korean', field)
-        for hashtag in item.hashtags:
-            if not korean_text(hashtag, 'hashtags', brand.brand_name):
-                raise QualityError('Generated hashtags must follow Korean language rules', 'non_korean', 'hashtags')
-        validate_caption_facts(item.caption, brand)
+    accepted = []
+    for index, item in enumerate(recommendations):
+        try:
+            for field in CORE_FIELDS:
+                value = getattr(item, field)
+                if not value.strip() or len(value) > 10000 or not korean_text(value, field, brand.brand_name):
+                    raise QualityError('Invalid core language', 'non_korean', field)
+                if SENSITIVE.search(value):
+                    raise QualityError('Sensitive core field', 'sensitive', field)
+        except QualityError as exc:
+            logger.warning('recommendation_rejected index=%s category=%s field=%s', index, exc.code, exc.field)
+            continue
+        tags = []
+        for tag in normalize_hashtags(item.hashtags):
+            try:
+                if len(tag)>100 or not korean_text(tag, 'hashtags', brand.brand_name) or SENSITIVE.search(tag):
+                    raise QualityError('Invalid hashtag', 'invalid_tag', 'hashtags')
+                validate_caption_facts(tag, brand)
+            except QualityError:
+                logger.warning('recommendation_tag_removed index=%s', index)
+                continue
+            tags.append(tag)
+        caption, status, notice = normalize_caption(item.caption), 'original', None
+        try:
+            validate_caption(caption, brand)
+        except QualityError as exc:
+            logger.warning('recommendation_caption_replaced index=%s category=%s field=caption', index, exc.code)
+            caption = build_safe_caption()
+            try:
+                validate_caption(caption, brand)
+                status, notice = 'replaced', REPLACED_NOTICE
+            except QualityError:
+                caption, status, notice = '', 'unavailable', UNAVAILABLE_NOTICE
+                logger.warning('recommendation_caption_unavailable index=%s', index)
+        if brand.channel == 'X' and caption:
+            while tags and len(combined_post(caption,tags)) > 280:
+                tags.pop()
+        accepted.append(item.model_copy(update={'caption':caption, 'hashtags':tags,
+                        'caption_status':status, 'caption_notice':notice}))
+        if len(accepted)==3:
+            break
+    return accepted
 
 
 def validate_caption_facts(caption, brand):
@@ -118,7 +176,6 @@ def validate_caption_facts(caption, brand):
     for claim in re.findall(amount_pattern, fixed):
         if amount(claim) not in supplied_amounts:
             raise QualityError('Unconfirmed price or discount in caption', 'unconfirmed_caption', 'caption')
-    placeholders = ' '.join(re.findall(r'\[([^\]\n]+)\]', caption))
     for feature in ('할인', '쿠폰', '무료', '증정', '예약', '한정', '신메뉴', '신제품', '출시'):
-        if feature in fixed and feature not in supplied and feature not in placeholders:
+        if feature in fixed and feature not in supplied:
             raise QualityError('Unconfirmed offer or feature in caption', 'unconfirmed_caption', 'caption')

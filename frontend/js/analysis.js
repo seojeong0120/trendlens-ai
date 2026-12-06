@@ -76,7 +76,15 @@ function renderCard(item) {
   field(card, '선정 이유', item.reason);
   field(card, '추천 마케팅 전략 · 실행 전 검토할 제안', item.strategy);
   field(card, '콘텐츠 형식 · 아이디어', item.content_format + '\n' + item.content_idea);
-  card.append(node('h4', '게시용 문구'), node('p', '제품·가격·혜택·기능의 실제 제공 여부와 [확인 항목]을 검토·수정한 후 게시하세요.', 'fine'), node('p', socialPost(item.caption, []), 'caption'), node('p', tags.join(' '), 'hashtags'));
+  card.append(node('h4', '게시용 문구'));
+  if (item.caption_notice) card.append(node('p', item.caption_notice, 'fine'));
+  const hasCaption = item.caption_status !== 'unavailable' && typeof item.caption === 'string' && item.caption.trim();
+  if (!hasCaption) {
+    if (!item.caption_notice) card.append(node('p', '게시 문구를 제공하지 못했습니다. 실제 제공 정보로 직접 작성해주세요.', 'fine'));
+    if (tags.length) card.append(node('p', tags.join(' '), 'hashtags'));
+    return card;
+  }
+  card.append(node('p', '제품·가격·혜택·기능의 실제 제공 여부와 [확인 항목]을 검토·수정한 후 게시하세요.', 'fine'), node('p', socialPost(item.caption, []), 'caption'), node('p', tags.join(' '), 'hashtags'));
   const copy = node('button', '문구와 해시태그 복사', 'copy-button'); copy.type = 'button';
   copy.addEventListener('click', async () => {
     try {

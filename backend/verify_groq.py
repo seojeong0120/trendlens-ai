@@ -6,6 +6,7 @@ from pathlib import Path
 from dotenv import load_dotenv
 from marketing_agent import generate, AgentError, ConfigurationError
 from schemas import BrandRequest
+from content_quality import CORE_FIELDS, korean_text, validate_caption
 from trend_collector import collect_trends, CollectionError
 
 
@@ -25,7 +26,14 @@ async def run():
         results = await generate(brand, sources)
         assert len(results)<=3
         assert all(r.evidence.source_id in {s.source_id for s in sources} for r in results)
+        for item in results:
+            assert all(korean_text(getattr(item,field),field,brand.brand_name) for field in CORE_FIELDS)
+            if item.caption_status == 'unavailable':
+                assert not item.caption and item.caption_notice
+            else:
+                validate_caption(item.caption,brand)
         print(f'PASS: one Groq call; validated recommendations={len(results)}; RSS warnings={len(warnings)}')
+        print('Caption states:', ', '.join(item.caption_status for item in results) or 'no eligible recommendation')
     except (AgentError, ConfigurationError, CollectionError):
         print('FAILED: external service or structured response verification failed. No automatic retry.')
         raise SystemExit(1) from None

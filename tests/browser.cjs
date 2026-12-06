@@ -42,6 +42,10 @@ console.log('PASS local/production API URL branches');
           relevance:'테스트 관련성',reason:'테스트 근거',strategy:'테스트 전략',content_format:'릴스',content_idea:'테스트 아이디어',caption:'테스트 게시 문구 #테스트 ##테스트',hashtags:['테스트','##테스트','＃SNS','#sns']
         }];
         if (recommendations.length) recommendations.push({...recommendations[0], evidence:{...recommendations[0].evidence,source_id:'news-fixture',title:'딸기 시즌 막 올랐다…음료·디저트 쏟아진다',summary:'딸기 시즌 막 올랐다…음료·디저트 쏟아진다 - 테스트 언론',url:'https://news.google.com/rss/articles/fixture',source:'Google News RSS (경유 링크·검색 증가 증거 아님) / 테스트 언론'}});
+        if (mode==='partial') {
+          recommendations[1]={...recommendations[1],caption:'우리 브랜드의 이야기를 소개합니다. [실제 제공 정보를 확인해주세요.]',caption_status:'replaced',caption_notice:'편집용 초안으로 대체했습니다. 게시 전 수정해주세요.'};
+          recommendations.push({...recommendations[0],evidence:{...recommendations[0].evidence,source_id:'unavailable'},caption:'위험한 미확정 90% 할인 문구',caption_status:'unavailable',caption_notice:'게시 문구를 제공하지 못했습니다. 실제 제공 정보로 작성해주세요.'});
+        }
         return route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({recommendations,message:'적합한 트렌드가 없습니다.',warnings:['테스트 경고'],collected_count:1})});
       });
       await page.goto('http://127.0.0.1:5500/analysis.html');
@@ -72,6 +76,18 @@ console.log('PASS local/production API URL branches');
       assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
       await page.evaluate(()=>window.scrollTo(0,0));
       await page.screenshot({path:`/tmp/trendlens-analysis-${width}.png`,fullPage:true});
+      mode='partial'; await page.click('#generate'); await page.waitForFunction(()=>!document.querySelector('#generate').disabled);
+      assert.equal(await page.locator('.trend-card').count(),3);
+      assert.equal(await page.locator('#status').isHidden(),true);
+      const replacedCard=page.locator('.trend-card').nth(1);
+      const unavailableCard=page.locator('.trend-card').nth(2);
+      assert.ok((await replacedCard.textContent()).includes('편집용 초안으로 대체'));
+      assert.ok((await unavailableCard.textContent()).includes('테스트 전략'));
+      assert.equal(await unavailableCard.locator('.copy-button').count(),0);
+      assert.equal(await unavailableCard.locator('.caption').count(),0);
+      assert.ok(!(await page.locator('#results').textContent()).includes('90%'));
+      await replacedCard.locator('.copy-button').click();
+      assert.ok((await page.evaluate(()=>navigator.clipboard.readText())).includes('[실제 제공 정보를 확인해주세요.]'));
       mode='empty'; await page.click('#generate'); await page.waitForFunction(()=>!document.querySelector('#generate').disabled);
       assert.equal(await page.locator('.trend-card').count(),0);
       assert.ok((await page.locator('#status').textContent()).includes('없습니다'));
@@ -100,7 +116,7 @@ console.log('PASS local/production API URL branches');
       assert.ok((await page.locator('#status').textContent()).includes('준비 중'));
       assert.equal(errors.length,0);
       await context.close();
-      console.log(`PASS ${width}px: validation, loading, success, Google News link, XSS, clipboard, empty, failure, Retry-After, cold-start HTML, 180s timeout, duplicate prevention, config, overflow`);
+      console.log(`PASS ${width}px: validation, loading, success, Google News link, XSS, clipboard, empty, failure, Retry-After, partial results, caption replacement/unavailable copy, cold-start HTML, 180s timeout, duplicate prevention, config, overflow`);
     }
   } finally { await browser.close(); }
 })().catch(error=>{console.error(error);process.exitCode=1;});

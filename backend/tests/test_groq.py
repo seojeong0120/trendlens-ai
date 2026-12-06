@@ -117,8 +117,11 @@ def test_empty_recommendation(monkeypatch):
 
 def test_recommendation_safety_and_limit():
     from schemas import Selection
-    assert not ma.map_sources(AgentOutput(recommendations=[Selection(**{**ITEM,'caption':'정치 선거 홍보'})]),[SOURCE])
-    assert not ma.map_sources(AgentOutput(recommendations=[Selection(**{**ITEM,'caption':'x'*280})]),[SOURCE],'X')
+    from content_quality import validate_recommendations
+    for caption in ['정치 선거 홍보','x'*280]:
+        result=validate_recommendations(ma.map_sources(AgentOutput(recommendations=[Selection(**{**ITEM,'caption':caption})]),[SOURCE]),BrandRequest(**BRAND))
+        assert len(result)==1 and result[0].caption_status=='replaced'
+        assert caption not in result[0].caption
     sources=[SOURCE.model_copy(update={'source_id':str(i)}) for i in range(5)]
     output=AgentOutput(recommendations=[Selection(**{**ITEM,'source_id':str(i)}) for i in range(5)])
     assert len(ma.map_sources(output,sources))==3
@@ -142,19 +145,26 @@ def test_refusal(monkeypatch):
 
 
 @pytest.mark.parametrize('field',['relevance','reason','strategy','content_format','content_idea','caption','hashtags'])
-def test_non_korean_output_fails_without_second_call(monkeypatch,field):
+def test_non_korean_fields_filtered_without_second_call(monkeypatch,field):
     calls=[]
     item={**ITEM,field:['#GrowYourAudience'] if field=='hashtags' else 'Create engaging seasonal content for new customers.'}
     def handler(request):
         calls.append(request)
         return httpx.Response(200,json=completion(json.dumps({'recommendations':[item]})))
     install_sdk(monkeypatch,handler)
-    with pytest.raises(ma.AgentError):
-        asyncio.run(ma.generate(BrandRequest(**BRAND),[SOURCE]))
+    results=asyncio.run(ma.generate(BrandRequest(**BRAND),[SOURCE]))
+    if field in ('caption','hashtags'):
+        assert len(results)==1
+        if field=='caption':
+            assert results[0].caption_status=='replaced'
+        else:
+            assert results[0].hashtags==[]
+    else:
+        assert results==[]
     assert len(calls)==1
 
 
-def test_korean_language_rejection_uses_existing_api_error(client,monkeypatch):
+def test_all_invalid_core_returns_empty_success(client,monkeypatch):
     import main
     calls=[]
     def handler(request):
@@ -163,9 +173,10 @@ def test_korean_language_rejection_uses_existing_api_error(client,monkeypatch):
     install_sdk(monkeypatch,handler)
     monkeypatch.setattr(main,'generate',ma.generate)
     response=client.post('/api/recommend',json=BRAND)
-    assert response.status_code==502
+    assert response.status_code==200
+    assert response.json()['recommendations']==[]
     assert 'This is relevant' not in response.text and len(calls)==1
-    assert '한국어 기준' in response.json()['detail']
+    assert '품질' in response.json()['message']
 
 
 
@@ -173,9 +184,8 @@ def test_quality_rejection_diagnostics_do_not_leak_content(monkeypatch,caplog):
     item={**ITEM,'reason':'Create engaging content with secret_marker.'}
     install_sdk(monkeypatch,lambda request:httpx.Response(200,json=completion(json.dumps({'recommendations':[item]}))))
     with caplog.at_level('WARNING'):
-        with pytest.raises(ma.AgentQualityError) as caught:
-            asyncio.run(ma.generate(BrandRequest(**BRAND),[SOURCE]))
-    assert caught.value.code=='non_korean' and caught.value.field=='reason'
+        results=asyncio.run(ma.generate(BrandRequest(**BRAND),[SOURCE]))
+    assert results==[]
     assert 'category=non_korean field=reason' in caplog.text
     assert 'secret_marker' not in caplog.text and 'test-key-not-real' not in caplog.text
 

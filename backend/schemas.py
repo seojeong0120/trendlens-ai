@@ -34,7 +34,7 @@ class Selection(BaseModel):
     strategy: str = Field(description="실행 가능한 전략을 한국어로 작성. 미확정 제품·가격·할인·예약 기능은 존재하는 사실이 아닌 검토할 제안으로 명시.")
     content_format: str = Field(description="선택 채널에 적합한 콘텐츠 형식을 한국어로 작성. Instagram Reels 등 통용되는 형식·플랫폼 이름은 허용.")
     content_idea: str = Field(description="콘텐츠 아이디어를 한국어로 작성. 미확정 사항은 제안으로 명시하고 플랫폼 기능을 지어내지 않음.")
-    caption: str = Field(description="자연스러운 한국어 게시 문구. 사용자가 제공하지 않은 제품·가격·혜택·예약을 이미 존재한다고 단정하지 않음. 필요한 미확정 정보는 [판매 확정 제품명], [확정 할인율] 같은 수정 가능한 대괄호 자리표시자로 작성. 영어 문장 금지.")
+    caption: str = Field(description="자연스러운 한국어 게시 문구. 브랜드 입력에 명시된 실제 정보만 확정 사실로 사용. 제공되지 않은 제품·가격·혜택·예약을 이미 존재한다고 단정하지 않음. 미확정 정보가 많으면 구체적 혜택 없는 일반 브랜드 홍보 문구로 작성. 필요한 미확정 정보는 [판매 확정 제품명], [확정 할인율] 같은 수정 가능한 대괄호 자리표시자로 작성. 영어 문장 금지.")
     hashtags: list[str] = Field(description="실제 게시할 한국어 중심 해시태그 목록. 각 항목에 #을 한 번 붙이고 중복 제거. 브랜드명·SNS 등 고유명사와 통용 영문 용어만 예외로 허용.")
 
 
@@ -52,6 +52,9 @@ class Recommendation(BaseModel):
     content_idea: str
     caption: str
     hashtags: list[str]
+
+    caption_status: Literal['original', 'replaced', 'unavailable'] = 'original'
+    caption_notice: Optional[str] = None
 
 
 class RecommendResponse(BaseModel):

@@ -42,6 +42,10 @@ FACTUALITY AND PUBLICATION REQUIREMENTS:
 - 예: 전략은 '시즌 딸기 메뉴 출시를 검토하세요', 문구는 '[판매 확정 제품명]을 소개합니다. [확정된 판매 정보]'로 구분합니다.
 - 선택한 채널에서 활용 가능한 형식을 제안하고, 확인하지 못한 플랫폼 기능을 지원한다고 단정하지 마세요.
 - 모든 해시태그는 #을 한 번 붙여 작성하고 문구 안팎에 같은 해시태그를 반복하지 마세요.
+- 새 실행 방안을 제안하는 strategy/content_idea와 현재 제공 정보를 전달하는 caption을 엄격히 구분하세요.
+- caption의 확정 사실은 사용자 브랜드 입력에 명시된 정보만 사용하세요. 기사 속 제품·이벤트를 브랜드 제공 사항으로 간주하지 마세요.
+- 미확정 정보가 많으면 할인·가격·이벤트·신제품·예약·한정 판매를 지어내거나 상투적인 할인 문구를 붙이지 말고, 구체적 혜택 없는 일반 브랜드 홍보 문구를 작성하세요.
+- 타겟 고객은 요청된 대상일 뿐, 그 집단에서 인기가 확인됐다는 근거가 아닙니다.
 '''
 
 
@@ -124,8 +128,8 @@ async def generate(brand, sources):
             logger.warning('groq_failed category=incomplete_response finish_reason=%s', choice.finish_reason)
             raise AgentError()
         output = AgentOutput.model_validate_json(choice.message.content)
-        recommendations = map_sources(output, sources, brand.channel)
-        validate_recommendations(recommendations, brand)
+        recommendations = validate_recommendations(
+            map_sources(output, sources, brand.channel, limit=20), brand)
     except QualityError as exc:
         logger.warning('groq_rejected category=%s field=%s', exc.code, exc.field)
         raise AgentQualityError(exc.code, exc.field) from None
@@ -152,7 +156,7 @@ async def generate(brand, sources):
     return recommendations
 
 
-def map_sources(output, sources, channel='Instagram'):
+def map_sources(output, sources, channel='Instagram', limit=3):
     lookup = {s.source_id:s for s in sources}
     recommendations, used = [], set()
     for item in output.recommendations:
@@ -160,19 +164,17 @@ def map_sources(output, sources, channel='Instagram'):
         if evidence is None or item.source_id in used or not item.suitable or item.sensitive:
             continue
         data = item.model_dump(exclude={'source_id','suitable','sensitive'})
-        if SENSITIVE.search(' '.join([evidence.keyword,evidence.title,evidence.summary] +
-                                     [str(v) for v in data.values()])):
+        core = [data[field] for field in ('relevance','reason','strategy','content_format','content_idea')]
+        if SENSITIVE.search(' '.join([evidence.keyword,evidence.title,evidence.summary] + core)):
             continue
-        if not all(str(v).strip() for k,v in data.items() if k != 'hashtags'):
+        if not all(value.strip() for value in core):
             continue
-        if any(len(str(v)) > 10000 for v in data.values()):
+        if any(len(value) > 10000 for value in core):
             continue
         data['caption'] = normalize_caption(data['caption'])
         data['hashtags'] = normalize_hashtags(data['hashtags'])
-        if channel == 'X' and len(combined_post(data['caption'], data['hashtags'])) > 280:
-            continue
         used.add(item.source_id)
         recommendations.append(Recommendation(evidence=evidence, **data))
-        if len(recommendations) == 3:
+        if len(recommendations) == limit:
             break
     return recommendations
