@@ -22,6 +22,12 @@ console.log('PASS local/production API URL branches');
       let releaseSlow;
       let slowFinished;
       const apiBase = width === 390 ? 'https://trendlens-ai-8pfg.onrender.com' : 'http://127.0.0.1:8000';
+      const logs=[];
+      await page.route('https://script.google.com/**', async route => {
+        const url=new URL(route.request().url());
+        logs.push({table:url.searchParams.get('table'),data:JSON.parse(url.searchParams.get('data'))});
+        return route.fulfill({headers:{'Access-Control-Allow-Origin':'*'},contentType:'application/json',body:'{"success":true}'});
+      });
       const errors=[];
       page.on('pageerror', error => errors.push(error.message));
       await page.route('**/api/recommend',async route => {
@@ -48,7 +54,7 @@ console.log('PASS local/production API URL branches');
         }
         return route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({recommendations,message:'적합한 트렌드가 없습니다.',warnings:['테스트 경고'],collected_count:1})});
       });
-      await page.goto('http://127.0.0.1:5500/analysis.html');
+      await page.goto('http://127.0.0.1:5500/analysis.html?utm=qa&campaign=test');
       await page.evaluate(base => {window.TRENDLENS_API_URL = base;}, apiBase);
       await page.click('#generate');
       assert.equal(calls,0);
@@ -114,6 +120,10 @@ console.log('PASS local/production API URL branches');
       assert.equal(calls,beforeSlow+1);
       await page.evaluate(()=>window.TRENDLENS_API_URL=''); await page.click('#generate');
       assert.ok((await page.locator('#status').textContent()).includes('준비 중'));
+      await page.waitForFunction(()=>!document.querySelector('#generate').disabled);
+      const eventLogs=logs.filter(row=>row.table==='events');
+      assert.equal(eventLogs.filter(row=>row.data.event==='analysis_view').length,1);
+      assert.ok(eventLogs.every(row=>row.data.campaign==='test'));
       assert.equal(errors.length,0);
       await context.close();
       console.log(`PASS ${width}px: validation, loading, success, Google News link, XSS, clipboard, empty, failure, Retry-After, partial results, caption replacement/unavailable copy, cold-start HTML, 180s timeout, duplicate prevention, config, overflow`);

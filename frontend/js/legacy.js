@@ -1,53 +1,25 @@
-const addrScript =
-  "https://script.google.com/macros/s/AKfycbx3V717JnGb_GPPhXhUEy5ikS_OHEMq0HRB8g68c3VZO9HsACUtiw16tHTbA4njDLR-/exec";
-
-const mobile = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent)
-  ? "mobile" : "desktop";
-
-const urlParams = new URLSearchParams(location.search);
-const utm = urlParams.get("utm") || "direct";
-
-function padValue(value){ return value < 10 ? "0" + value : value; }
-function getTimeStamp(){
-  const d = new Date();
-  return `${d.getFullYear()}-${padValue(d.getMonth()+1)}-${padValue(d.getDate())} ${padValue(d.getHours())}:${padValue(d.getMinutes())}:${padValue(d.getSeconds())}`;
-}
-function getCookieValue(name){
-  const parts = ("; " + document.cookie).split("; " + name + "=");
-  return parts.length === 2 ? parts.pop().split(";").shift() : null;
-}
-function setCookieValue(name,value,days){
-  const d = new Date();
-  d.setTime(d.getTime()+days*24*60*60*1000);
-  document.cookie = `${name}=${value}; expires=${d.toUTCString()}; path=/; SameSite=Lax`;
-}
-function getUVfromCookie(){
-  const existing = getCookieValue("user");
-  if(existing) return existing;
-  const hash = Math.random().toString(36).substring(2,8).toUpperCase();
-  setCookieValue("user",hash,180);
-  return hash;
-}
+// Compatibility wrappers keep the existing landing handlers and event names.
+function getUVfromCookie(){ return window.TrendLensAnalytics?.getVisitorId() || ''; }
+function getTimeStamp(){ return window.TrendLensAnalytics?.timestamp() || ''; }
 function insertRow(table,payload){
-  return axios.get(
-    addrScript + "?action=insert&table=" + encodeURIComponent(table) +
-    "&data=" + encodeURIComponent(JSON.stringify(payload))
-  );
+  try {
+    if(table === 'feedback' && window.TrendLensAnalytics) return window.TrendLensAnalytics.submitFeedback(payload);
+    if(table === 'visitors') return trackVisitor();
+    if(table === 'events') return trackEvent(payload.event);
+  } catch { /* Feedback failure is reported through its existing UI. */ }
+  return Promise.reject(new Error('Recording unavailable'));
 }
 function trackVisitor(){
-  insertRow("visitors",{
-    id:getUVfromCookie(), landingUrl:window.location.href, ip:"not_collected",
-    referer:document.referrer, time_stamp:getTimeStamp(), utm, device:mobile
-  }).catch(err=>console.log("Visitor tracking error",err));
+  try { return Promise.resolve(window.TrendLensAnalytics?.trackVisitor()).catch(()=>false); }
+  catch { return Promise.resolve(false); }
 }
 function trackEvent(eventName){
-  return insertRow("events",{
-    id:getUVfromCookie(), event:eventName, time_stamp:getTimeStamp(), utm
-  }).catch(err=>console.log("Event tracking error",err));
+  try { return Promise.resolve(window.TrendLensAnalytics?.trackEvent(eventName)).catch(()=>false); }
+  catch { return Promise.resolve(false); }
 }
 function scrollToDemo(){
-  trackEvent("hero_cta");
-  window.location.href="analysis.html";
+  trackEvent('hero_cta');
+  window.location.href=window.TrendLensAnalytics?.analysisURL() || 'analysis.html';
 }
 
 const strategies = {
@@ -138,7 +110,7 @@ function submitFeedback(){
     document.getElementById("email").value="";
     document.getElementById("advice").value="";
   }).catch(err=>{
-    console.log("Feedback error",err);
+    console.warn("Feedback recording unavailable");
     alert("신청 중 오류가 발생했습니다.");
   });
 }

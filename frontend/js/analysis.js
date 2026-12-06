@@ -5,6 +5,11 @@ const statusBox = document.getElementById('status');
 const results = document.getElementById('results');
 const panel = document.querySelector('.results-panel');
 let pending = false;
+function trackAnalysisEvent(event) {
+  try { Promise.resolve(window.TrendLensAnalytics?.trackEvent(event)).catch(() => {}); }
+  catch { /* Analytics must never affect strategy generation or copying. */ }
+}
+trackAnalysisEvent('analysis_view');
 function node(tag, text, className) {
   const element = document.createElement(tag);
   if (text !== undefined) element.textContent = text;
@@ -55,6 +60,9 @@ function duplicateSummary(source) {
 }
 function renderCard(item) {
   const card = node('article', undefined, 'trend-card');
+  if (!item || !item.evidence || !['relevance','reason','strategy','content_format','content_idea'].every(key => typeof item[key] === 'string' && item[key].trim()) || !Array.isArray(item.hashtags)) {
+    throw new Error('분석 결과 형식이 올바르지 않습니다. 잠시 후 다시 시도해주세요.');
+  }
   const source = item.evidence;
   const news = source.source.startsWith('Google News RSS');
   const tags = normalizedTags(item.hashtags);
@@ -90,6 +98,7 @@ function renderCard(item) {
     try {
       await navigator.clipboard.writeText(socialPost(item.caption, tags));
       document.getElementById('copy-status').textContent = '클립보드에 복사했습니다.';
+      trackAnalysisEvent('copy_click');
     } catch {
       document.getElementById('copy-status').textContent = '복사하지 못했습니다. 문구를 직접 선택해 복사해주세요.';
     }
@@ -105,8 +114,8 @@ form.addEventListener('submit', async event => {
     if (!payload[key]) { form.elements[key].focus(); statusBox.hidden = false; statusBox.className = 'state-box error'; statusBox.textContent = '모든 항목을 입력해주세요.'; return; }
   }
   const base = (window.TRENDLENS_API_URL || '').replace(/\/$/, '');
-  if (!base) { statusBox.hidden = false; statusBox.className = 'state-box error'; statusBox.textContent = '분석 서비스 연결을 준비 중입니다. 잠시 후 다시 방문해주세요.'; return; }
-  pending = true; generateButton.disabled = true; generateButton.textContent = '전략 생성 중…'; panel.setAttribute('aria-busy', 'true');
+  if (!base) { trackAnalysisEvent('generate_click'); trackAnalysisEvent('generate_error'); statusBox.hidden = false; statusBox.className = 'state-box error'; statusBox.textContent = '분석 서비스 연결을 준비 중입니다. 잠시 후 다시 방문해주세요.'; return; }
+  pending = true; trackAnalysisEvent('generate_click'); let outcome = 'generate_error'; generateButton.disabled = true; generateButton.textContent = '전략 생성 중…'; panel.setAttribute('aria-busy', 'true');
   results.replaceChildren(); document.getElementById('warnings').textContent = ''; document.getElementById('copy-status').textContent = '';
   statusBox.hidden = false; statusBox.className = 'state-box loading'; statusBox.textContent = '최신 트렌드를 수집하고 브랜드와의 관련성을 분석하고 있습니다. 첫 요청이나 오랜만의 접속은 무료 서버를 시작하느라 1분 이상 걸릴 수 있습니다. 요청을 다시 누르지 말고 잠시 기다려주세요.';
   const controller = new AbortController(); const timer = setTimeout(() => controller.abort(), 180000);
@@ -124,15 +133,18 @@ form.addEventListener('submit', async event => {
       const retry = response.status === 429 && Number.isFinite(delay) && delay > 0 ? ` 약 ${Math.ceil(delay)}초 후 다시 시도해주세요.` : '';
       throw new Error((messages[response.status] || '요청을 처리하지 못했습니다. 잠시 후 다시 시도해주세요.') + retry);
     }
+    if (!Array.isArray(data.recommendations)) throw new Error('분석 결과 형식이 올바르지 않습니다. 잠시 후 다시 시도해주세요.');
     const cards = data.recommendations.slice(0, 3).map(renderCard);
     results.replaceChildren(...cards);
     statusBox.className = 'state-box'; statusBox.hidden = cards.length > 0;
     statusBox.textContent = data.message;
     document.getElementById('warnings').textContent = data.warnings.join('\n');
+    outcome = cards.length ? 'generate_success' : 'generate_empty';
   } catch (error) {
     results.replaceChildren(); statusBox.hidden = false; statusBox.className = 'state-box error';
     statusBox.textContent = error.name === 'AbortError' ? '응답 시간이 초과되었습니다. 잠시 후 다시 시도해주세요.' : error instanceof TypeError ? '서버에 연결하지 못했습니다. 네트워크 연결을 확인해주세요.' : error.message;
   } finally {
     clearTimeout(timer); pending = false; generateButton.disabled = false; generateButton.textContent = '전략 생성하기'; panel.setAttribute('aria-busy','false');
+    trackAnalysisEvent(outcome);
   }
 });
