@@ -6,7 +6,7 @@
 - Backend: https://trendlens-ai-8pfg.onrender.com
 - GitHub: https://github.com/seojeong0120/trendlens-ai
 - 사용자 확인: Netlify·Render에서 핵심 전략 생성이 정상 동작합니다.
-- 현재 배포 준비: 행동 수집 기능을 로컬 mock으로 검증했습니다. 실제 운영 Sheets 저장은 아직 검증하지 않았습니다.
+- 기말 제출 기준: 운영 전략 생성과 test 캠페인의 방문·분석·생성 이벤트 저장을 확인했습니다. 전체 이벤트 및 Apps Script 보안 정책의 운영 검증은 별도입니다.
 
 ## 문제와 핵심 기능
 
@@ -69,38 +69,116 @@ docs/DEVELOPMENT_HISTORY.md       과거 개발·검증 기록 (현재 설정 �
 netlify.toml
 ```
 
-## 로컬 실행과 환경변수
+## 평가자용 실행 가이드 (Quick Start)
 
-Python 3.9 이상에서 검증했으며 운영에는 지원 중인 Python 3.12 이상을 권장합니다. Node와 설치된 Chrome은 브라우저 테스트에만 필요합니다.
+### 1. 실행 환경 준비
+
+- Python 3.12 권장 (기존 개발 환경 Python 3.9 이상)
+- Git, 인터넷 연결, 최신 Chrome 등 웹 브라우저
+- Groq API 키 1개 (RSS에는 별도 키 불필요)
+- Node.js는 선택적 브라우저 테스트에만 필요합니다.
+
+설치 없이 운영 서비스에서 먼저 확인할 수도 있습니다: https://trendlens-ai.netlify.app/analysis.html
+
+Render 무료 서버가 절전 상태이면 첫 요청이 지연될 수 있습니다. 최대 180초 기다려 주세요.
+
+### 2. 저장소 다운로드 및 의존성 설치
+
+macOS / Linux 터미널:
 
 ```bash
+git clone https://github.com/seojeong0120/trendlens-ai.git
+cd trendlens-ai
 python3 -m venv .venv
-.venv/bin/python -m pip install -r backend/requirements.txt
+source .venv/bin/activate
+python -m pip install -r backend/requirements.txt
 cp -n backend/.env.example backend/.env
 ```
 
-기존 `.env`를 덮어쓰지 말고 필요한 값을 직접 설정하세요. 키는 Git·프론트엔드·채팅에 넣지 않습니다.
+Windows PowerShell (저장소 루트에서):
+
+```powershell
+py -3 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r backend/requirements.txt
+if (!(Test-Path backend/.env)) { Copy-Item backend/.env.example backend/.env }
+```
+
+### 3. 환경변수 설정
+
+[Groq Console](https://console.groq.com/keys)에서 API 키를 발급받고 `backend/.env` 파일을 편집합니다.
 
 ```dotenv
-GROQ_API_KEY=
+GROQ_API_KEY=여기에_발급받은_키
 GROQ_MODEL=openai/gpt-oss-20b
 ALLOWED_ORIGINS=http://localhost:5500,http://127.0.0.1:5500
 DAILY_REQUEST_LIMIT=100
 ```
 
-`GROQ_API_KEY`는 [Groq Console](https://console.groq.com/keys)에서 발급합니다. 모델은 환경변수로 읽으며 `openai/gpt-oss-120b`로 수동 변경할 수 있습니다. 실제 지원·접근 권한은 [모델 문서](https://console.groq.com/docs/models)에서 확인하세요. 변경 후 서버를 재시작합니다. CORS에는 정확한 origin을 쉼표로 구분하며 경로/끝 슬래시/와일드카드를 넣지 않습니다. 일일 한도는 양의 정수이며 Groq 공식 한도가 아닌 앱 자체 설정입니다.
+실제 키는 저장소에 포함하지 않습니다. OpenAI API 키는 필요하지 않습니다. CORS에는 정확한 origin을 쉼표로 구분하고 경로나 끝 슬래시를 넣지 않습니다. 일일 한도는 앱 자체 설정입니다. 환경변수 변경 후 서버를 재시작합니다.
 
-별도 터미널에서 각각 실행합니다.
+### 4. 백엔드와 프론트엔드 실행
+
+두 터미널 모두 저장소 루트(trendlens-ai)에서 실행합니다.
+
+터미널 1 — 백엔드:
 
 ```bash
 .venv/bin/python -m uvicorn main:app --app-dir backend --host 127.0.0.1 --port 8000
 ```
 
+터미널 2 — 프론트엔드:
+
 ```bash
 .venv/bin/python -m http.server 5500 --bind 127.0.0.1 --directory frontend
 ```
 
-서비스는 http://127.0.0.1:5500/ , API 문서는 http://127.0.0.1:8000/docs 입니다. HTML 파일을 직접 열지 마세요. 로컬 테스트 유입에는 `?utm=qa&campaign=test`를 사용하세요.
+Windows에서는 위 명령의 `.venv/bin/python`을 `.\.venv\Scripts\python.exe`로 바꿉니다.
+
+- 서비스: http://127.0.0.1:5500/?utm=qa&campaign=test
+- API 상태: http://127.0.0.1:8000/health
+- Swagger API 문서: http://127.0.0.1:8000/docs
+
+health의 configured가 true인지 확인합니다. 이는 키와 모델 설정 존재 여부이며 실제 인증 성공을 보장하지 않습니다. HTML 파일을 직접 열지 않습니다. 종료는 각 터미널에서 Ctrl+C를 누릅니다.
+
+### 5. 평가용 사용자 시나리오
+
+가상의 수제 쿠키 브랜드 운영자가 신규 고객을 확보하려는 상황입니다.
+
+| 입력 항목 | 예시 |
+|---|---|
+| 브랜드명 | cookIEs |
+| 업종 | 카페 및 디저트 |
+| 브랜드 설명 | 수제 쿠키를 판매하는 디저트 매장입니다. 단골 고객을 보유하고 있으며 신규 고객 유입을 위한 SNS 홍보를 기획합니다. |
+| 타겟 고객 | 20대 대학생 및 젊은 직장인 |
+| 마케팅 목표 | 신규 고객 유입 |
+| 채널 | Instagram |
+
+랜딩페이지에서 전략 생성 화면으로 이동해 위 값을 입력하고 생성 버튼을 누릅니다. 결과 카드에서 실제 출처, 관련성, 선정 이유, 전략, 콘텐츠 아이디어, 게시 문구와 해시태그를 확인합니다. 제공되는 문구는 복사할 수 있습니다. 최신 RSS에 따라 결과가 달라지며 관련 근거가 없으면 빈 추천이 정상입니다. 설명은 핵심 사실 위주로 간결하게 작성하는 것을 권장합니다. 위 쿠키 예시는 평가용 입력이며 이 정확한 조합의 실행 성공을 보장하지 않습니다.
+
+### 6. API 직접 실행 (선택)
+
+```bash
+curl -X POST http://127.0.0.1:8000/api/recommend \\
+  -H 'Content-Type: application/json' \\
+  -d '{"brand_name":"cookIEs","industry":"카페 및 디저트","brand_description":"수제 쿠키를 판매하는 매장","target_audience":"20대 대학생","marketing_goal":"신규 고객 유입","channel":"Instagram"}'
+```
+
+Windows에서는 Swagger UI의 POST /api/recommend → Try it out을 이용해도 됩니다. 실제 생성은 Groq 사용량을 소모합니다.
+
+### 7. 실행 오류 해결
+
+| 증상 | 확인 방법 |
+|---|---|
+| configured=false / 503 설정 오류 | backend/.env의 키와 모델 확인, 서버 재시작 |
+| 422 입력 오류 | 필수 항목, 글자 수 및 목표·채널 선택값 확인 |
+| 502 AI 분석 실패 | 브랜드 설명을 간결하게 작성하고 잠시 후 재시도. 서버 로그의 groq_failed 유형 확인 |
+| 429 요청 제한 | Retry-After 또는 Groq 계정 한도 확인 후 대기 |
+| 504 / 응답 지연 | 인터넷 연결 및 외부 API 상태 확인. 운영 첫 요청은 Render 기동 대기 |
+| CORS / 연결 실패 | 두 서버 실행 여부, 포트 8000/5500, ALLOWED_ORIGINS 확인 |
+| 추천 없음 | 오류가 아닌 정상 빈 결과일 수 있음. 업종과 목표를 구체화 |
+| 편집용 초안 | 대괄호 확인 항목을 실제 제공 정보로 수정 후 사용 |
+
+핵심 기능 실행에는 Google Sheets 소유권이나 Apps Script 설정 변경이 필요하지 않습니다. 기존 행동 기록 엔드포인트로 테스트 이벤트가 전송될 수 있으므로 반드시 campaign=test 링크를 사용합니다. 기록 실패는 전략 생성에 영향을 주지 않습니다.
 
 ## API 명세
 
@@ -206,6 +284,10 @@ Sheets는 **일반 액세스 제한됨**으로 관리하고 필요한 담당자�
 
 수집 오류는 생성·복사에 전파하지 않습니다. 활성 페이지에서 수집 요청은 8초 timeout이며 자동 재전송·주기적 수집은 없습니다. keepalive는 개별 Google 기록 요청을 위한 것으로 Render 서버를 계속 깨우지 않습니다. 차단기·오프라인·CORS·서비스 한도·탭 종료로 누락될 수 있습니다. 같은 초의 반복 이벤트도 캐시를 쓰지 않고 전송하지만 서버의 정확히 한 번 저장은 보장하지 않습니다.
 
+## 기말 발표 XyZ 가설 및 결과
+
+기존 프로토타입 방문자 중 20%를 초과하는 방문자 ID가 전략 관련 버튼(strategy_click)을 클릭한다는 초기 관심도 가설을 탐색적으로 검정했습니다. 2026-12-08 조회 기준 캠페인 미지정 기존 데이터의 고유 방문 ID 72개 중 17개가 클릭하여 관측률은 23.61%입니다. 단측 정확 이항검정(H0: p ≤ 0.20, H1: p > 0.20, 유의수준 0.05)의 p-value는 약 0.2622로 귀무가설을 기각하지 못했습니다. 기존 데이터 확인 후 재설정한 탐색적 가설이며, 쿠키 ID는 실제 사람 수와 다르고 내부 테스트 혼입 가능성이 있습니다. 클릭은 실제 마케팅 효과나 만족도를 증명하지 않습니다. 개인정보는 공개하지 않습니다.
+
 ## XyZ 가설과 퍼널 분석
 
 모집 기간·채널·기준 X를 사전에 정합니다. 예: 'Y=final_launch의 everytime 랜딩 방문 브라우저 중 X% 이상이 Z=전략을 확인한 후 복사 버튼을 사용한다.' 실제 X·표본이 주어지지 않았으므로 p값이나 가설 채택/기각을 만들어내지 않습니다.
@@ -294,7 +376,7 @@ RUN_LIVE_TESTS=1 .venv/bin/python -m pytest backend/tests/test_live.py -q -s
 .venv/bin/python backend/verify_groq.py
 ```
 
-**미검증:** 사용자가 수정·배포할 실제 Apps Script의 JSON/CORS/허용 목록/수식 방어/동시 쓰기, 운영 Sheets 저장 및 현재 공유 제한 적용 상태. mock 성공을 운영 저장 성공으로 표현하지 않습니다.
+**운영 확인 범위:** test 캠페인의 방문 및 분석·생성 이벤트 저장을 확인했습니다. 전체 이벤트, Apps Script 허용 목록/수식 방어/동시 쓰기, 현재 공유 제한 적용 상태는 별도 검증이 필요합니다.
 
 ## 한계와 개선 방향
 
