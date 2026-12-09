@@ -87,7 +87,7 @@ netlify.toml
 - Groq API 키 1개 (RSS에는 별도 키 불필요)
 - Node.js는 선택적 브라우저 테스트에만 필요합니다.
 
-설치 없이 운영 서비스에서 먼저 확인할 수도 있습니다: https://trendlens-ai.netlify.app/analysis.html
+설치 없이 확인하려면 [평가용 운영 서비스](https://trendlens-ai.netlify.app/analysis.html?utm=qa&campaign=test)를 엽니다. 평가 세션은 `campaign=test`로 구분합니다.
 
 Render 무료 서버가 절전 상태이면 첫 요청이 지연될 수 있습니다. 최대 180초 기다려 주세요.
 
@@ -166,7 +166,7 @@ A씨는 TrendLens AI에서 다음 정보를 입력합니다. 아래 입력 예�
 
 **사용 절차**
 
-1. http://127.0.0.1:5500/ 에 접속하고 분석 화면으로 이동합니다.
+1. 4단계의 로컬 서비스 링크(`campaign=test` 포함)에 접속하고 분석 화면으로 이동합니다.
 2. 표에 있는 여섯 항목을 입력한 뒤 **전략 생성** 버튼을 누릅니다.
 3. 백엔드가 Google Trends RSS 및 Google News RSS에서 최신 검색 트렌드·업종 뉴스를 수집하고, 최근 7일 필터링·중복 제거·유효성 검사를 수행합니다.
 4. Groq API의 GPT-OSS-20B가 수집된 근거와 브랜드 정보를 비교하여 연관성을 분석하고, 마케팅 목표·채널에 맞는 전략, 콘텐츠 아이디어, 게시 문구와 해시태그를 생성합니다.
@@ -177,13 +177,22 @@ A씨는 TrendLens AI에서 다음 정보를 입력합니다. 아래 입력 예�
 
 ### 6. API 직접 실행 (선택)
 
-```bash
-curl -X POST http://127.0.0.1:8000/api/recommend \\
-  -H 'Content-Type: application/json' \\
-  -d '{"brand_name":"cookIEs","industry":"카페 및 디저트","brand_description":"수제 쿠키를 판매하는 매장","target_audience":"20대 대학생","marketing_goal":"신규 고객 유입","channel":"Instagram"}'
+1. 백엔드를 실행한 상태에서 [Swagger UI](http://127.0.0.1:8000/docs)를 엽니다.
+2. `POST /api/recommend`를 펼치고 **Try it out**을 누릅니다.
+3. 요청 본문에 아래 RE:WEAR 예시를 붙여넣고 **Execute**를 누릅니다.
+
+```json
+{
+  "brand_name": "RE:WEAR",
+  "industry": "패션 / 의류",
+  "brand_description": "재활용 원단과 친환경 소재를 활용하여 에코백, 티셔츠, 데일리 의류를 제작하는 패션 브랜드입니다. 미니멀한 디자인과 지속 가능한 소비를 지향하며 온라인 스토어를 중심으로 운영합니다.",
+  "target_audience": "환경 문제와 가치 소비에 관심이 많고 트렌디한 패션을 선호하는 20~30대 대학생 및 직장인",
+  "marketing_goal": "신규 고객 유입",
+  "channel": "Instagram"
+}
 ```
 
-Windows에서는 Swagger UI의 POST /api/recommend → Try it out을 이용해도 됩니다. 실제 생성은 Groq 사용량을 소모합니다.
+응답 본문에서 `recommendations`와 `message`를 확인합니다. 실제 생성은 Groq 사용량을 소모합니다.
 
 ### 7. 실행 오류 해결
 
